@@ -1,0 +1,25 @@
+# Fork of the `epoll` crate (v4.4.0) with a macOS path backed by epoll-shim.
+#
+# On Linux/Android/other this is byte-for-byte the upstream behavior (the epoll
+# symbols come from `libc`). On macOS the epoll_* symbols/constants that `libc`
+# does not declare are supplied locally and resolve to Homebrew's `epoll-shim`
+# (a kqueue-backed epoll implementation) at link time. See `src/lib.rs`.
+[package]
+name = "epoll"
+version = "4.4.0"
+authors = ["Nathan Sizemore <nathanrsizemore@gmail.com>"]
+description = "Safe epoll interface (macOS/epoll-shim fork)."
+documentation = "https://docs.rs/epoll/"
+readme = "README.md"
+keywords = ["epoll"]
+license = "MPL-2.0"
+repository = "https://github.com/nathansizemore/epoll"
+edition = "2015"
+
+[lib]
+name = "epoll"
+path = "src/lib.rs"
+
+[dependencies]
+bitflags = "2"
+libc = "0.2"

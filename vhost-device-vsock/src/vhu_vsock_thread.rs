@@ -114,7 +114,19 @@ impl VhostUserVsockThread {
             #[cfg(feature = "backend_vsock")]
             BackendType::Vsock(vsock_info) => {
                 for p in &vsock_info.listen_ports {
-                    let host_listener = VsockListener::bind_with_cid_port(VMADDR_CID_ANY, *p)
+                    // On Linux the host-side listener binds CID_ANY so any host
+                    // process can connect. On macOS there is no real vsock: the
+                    // vsock-emulation-layer maps a (cid, port) endpoint to a
+                    // filesystem path with no wildcard — CID_ANY canonicalises to
+                    // the host CID (2), but a host app dials the forward-cid. Bind
+                    // on forward_cid so the listener and the host connector meet on
+                    // the same path (enabling host->guest / forward-listen).
+                    let bind_cid = if cfg!(target_os = "macos") {
+                        vsock_info.forward_cid
+                    } else {
+                        VMADDR_CID_ANY
+                    };
+                    let host_listener = VsockListener::bind_with_cid_port(bind_cid, *p)
                         .and_then(|sock| sock.set_nonblocking(true).map(|_| sock))
                         .map_err(Error::VsockBind)?;
                     let host_sock = host_listener.as_raw_fd();
@@ -827,7 +839,9 @@ mod tests {
     use tempfile::tempdir;
     use vm_memory::GuestAddress;
     use vmm_sys_util::eventfd::EventFd;
-    #[cfg(feature = "backend_vsock")]
+    // Uses the AF_VSOCK loopback (VMADDR_CID_LOCAL), which needs the Linux
+    // vsock_loopback kernel module and does not exist on macOS.
+    #[cfg(all(feature = "backend_vsock", not(target_os = "macos")))]
     use vsock::{VsockStream, VMADDR_CID_LOCAL};
 
     use super::*;
@@ -1033,7 +1047,7 @@ mod tests {
         test_dir.close().unwrap();
     }
 
-    #[cfg(feature = "backend_vsock")]
+    #[cfg(all(feature = "backend_vsock", not(target_os = "macos")))]
     #[test]
     fn test_vsock_thread_vsock_backend() {
         VsockListener::bind_with_cid_port(VMADDR_CID_LOCAL, libc::VMADDR_PORT_ANY).expect(

@@ -518,7 +518,9 @@ mod tests {
 
     use tempfile::tempdir;
     use virtio_vsock::packet::{VsockPacket, PKT_HEADER_SIZE};
-    #[cfg(feature = "backend_vsock")]
+    // Uses the AF_VSOCK loopback (VMADDR_CID_LOCAL), which needs the Linux
+    // vsock_loopback kernel module and does not exist on macOS.
+    #[cfg(all(feature = "backend_vsock", not(target_os = "macos")))]
     use vsock::{VsockListener, VMADDR_CID_ANY, VMADDR_CID_LOCAL};
 
     use super::*;
@@ -607,7 +609,7 @@ mod tests {
         test_dir.close().unwrap();
     }
 
-    #[cfg(feature = "backend_vsock")]
+    #[cfg(all(feature = "backend_vsock", not(target_os = "macos")))]
     #[test]
     fn test_vsock_thread_backend_vsock() {
         VsockListener::bind_with_cid_port(VMADDR_CID_LOCAL, libc::VMADDR_PORT_ANY).expect(

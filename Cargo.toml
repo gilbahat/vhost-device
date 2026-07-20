@@ -20,6 +20,14 @@ members = [
     "xtask",
 ]
 
+# The macOS support forks are consumed only through `[patch.crates-io]` below;
+# they are not workspace members.
+exclude = [
+    "macos-shims/epoll",
+    "macos-shims/vmm-sys-util",
+    "macos-shims/vhost",
+]
+
 [workspace.dependencies]
 vhost = { version = "0.17", features = ["vhost-user-backend"] }
 vhost-user-backend = "0.23"
@@ -27,6 +35,17 @@ virtio-bindings = "0.2.5"
 virtio-queue = "0.18"
 vm-memory = "0.18.0"
 vmm-sys-util = "0.15"
+
+# macOS support forks. These add only `#[cfg(target_os = "macos")]` code paths
+# (epoll backed by Homebrew `epoll-shim`; `EventFd` backed by a pipe); on Linux
+# they are identical to the upstream crates, so non-macOS builds are unaffected.
+# The `macos-shims/*` crates are not workspace members — they are consumed only
+# through these patch entries. See `vhost-device-vsock/build.rs` for the
+# epoll-shim / vsock-emulation-layer link wiring.
+[patch.crates-io]
+epoll = { path = "macos-shims/epoll" }
+vmm-sys-util = { path = "macos-shims/vmm-sys-util" }
+vhost = { path = "macos-shims/vhost" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
